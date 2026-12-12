@@ -20,3 +20,13 @@ export const events = pgTable('events', {
   seats: integer().notNull(),
   image: text(),
 }, table => [check('available_seats', sql`${table.seats} >= 0`)])
+
+export const bookings = pgTable('bookings', {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  userId: integer('user_id').notNull().references(() => users.id),
+  eventId: integer('event_id').notNull().references(() => events.id),
+  tickets: integer().notNull(),
+  total: numeric({ precision: 16, scale: 2, mode: 'number' }).notNull(),
+  bookedAt: timestamp('booked_at', { withTimezone: true }).defaultNow().notNull(),
+  status: text({ enum: ['confirmed', 'cancelled'] }).notNull().default('confirmed'),
+})
