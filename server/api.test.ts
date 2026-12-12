@@ -13,6 +13,7 @@ const account = { name: 'Asha', email: 'asha@example.com', password: 'hello1234'
 before(async () => {
   await db.execute('CREATE SCHEMA ' + schema)
   await migrate(db, { migrationsFolder: 'drizzle', migrationsSchema: schema })
+  await createAccounts()
 })
 
 after(async () => {
@@ -35,4 +36,63 @@ test('login checks the password and event routes require a valid token', async (
   assert.equal(body.user.name, account.name)
   await api.get('/api/events').expect(401)
   await api.get('/api/events').auth('invalid', { type: 'bearer' }).expect(401)
+})
+
+const event = {
+  code: 'MUSIC', name: 'Summer Sounds', venue: 'Central Park', category: 'Music',
+  startsAt: new Date(Date.now() + 86400000).toISOString(), price: 199.95, seats: 5,
+}
+let admin: string
+let user: string
+
+async function createAccounts() {
+  const staff = { ...account, email: 'staff@example.org' }
+  await api.post('/api/auth/register').send(staff).expect(201)
+  await db.execute("UPDATE users SET role = 'admin' WHERE email = 'staff@example.org'")
+  admin = 'Bearer ' + (await api.post('/api/auth/login').send(staff)).body.token
+  const guest = await api.post('/api/auth/register').send({ ...account, email: 'guest@example.org' })
+  user = 'Bearer ' + guest.body.token
+}
+
+async function createEvent(code: string, overrides = {}) {
+  const result = await api.post('/api/events').set('Authorization', admin)
+    .send({ ...event, code, ...overrides }).expect(201)
+  return '/api/events/' + result.body.id
+}
+
+test('only admins can create, edit, add seats and delete', async () => {
+  const path = await createEvent('EDIT')
+  await api.post('/api/events').set('Authorization', user).send(event).expect(403)
+  await api.put(path).set('Authorization', user).send(event).expect(403)
+  await api.post(path + '/add-seats').set('Authorization', user).send({ seats: 2 }).expect(403)
+  await api.delete(path).set('Authorization', user).expect(403)
+  const edit = await api.put(path).set('Authorization', admin).send({ name: 'Jazz' }).expect(200)
+  assert.equal(edit.body.name, 'Jazz')
+  await api.post(path + '/add-seats').set('Authorization', admin).send({ seats: -1 }).expect(400)
+  const add = await api.post(path + '/add-seats').set('Authorization', admin).send({ seats: 3 }).expect(200)
+  assert.equal(add.body.seats, 8)
+  await api.delete(path).set('Authorization', admin).expect(204)
+  await api.delete(path).set('Authorization', admin).expect(404)
+})
+
+test('duplicate codes are rejected on creation and update', async () => {
+  await createEvent('MUSIC')
+  const path = await createEvent('OTHER', { name: 'Talk' })
+  await api.post('/api/events').set('Authorization', admin).send(event).expect(409)
+  await api.put(path).set('Authorization', admin).send({ code: 'music' }).expect(409)
+})
+
+test('list skips past events and search combines name, venue, category, dates and price', async () => {
+  await createEvent('PAST', { startsAt: '2000-01-01T00:00:00Z' })
+  const list = await api.get('/api/events').set('Authorization', user).expect(200)
+  assert.equal(list.body.length, 2)
+  const query = { name: 'sounds', venue: 'park', category: 'Music', from: event.startsAt, to: event.startsAt, minPrice: 199, maxPrice: 200 }
+  const search = (filters: object) => api.get('/api/events/search').set('Authorization', user).query(filters).expect(200)
+  const result = await search(query)
+  assert.equal(result.body[0].code, 'MUSIC')
+  assert.equal(result.body.length, 1)
+  for (const filter of [{ category: 'Sport' }, { venue: 'arena' }, { minPrice: 200 }, { maxPrice: 190 },
+    { from: '2100-01-01' }, { to: '2010-01-01' }]) {
+    assert.deepEqual((await search(filter)).body, [])
+  }
 })
