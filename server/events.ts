@@ -7,7 +7,7 @@ import { events } from './schema'
 
 const text = z.string().trim().min(1).max(120)
 export const id = z.coerce.number().int().positive().max(2147483647)
-export const count = z.number().int().positive().max(1000000)
+export const count = z.number({ error: 'Enter a whole number' }).int('Enter a whole number').positive('Enter at least 1').max(1000000)
 const event = z.object({
   code: text.toUpperCase(),
   name: text,
@@ -57,7 +57,7 @@ eventRoutes.put('/:id', requireAdmin, async (req, res) => {
 })
 
 eventRoutes.post('/:id/add-seats', requireAdmin, async (req, res) => {
-  const seats = count.parse(req.body?.seats)
+  const { seats } = z.object({ seats: count }).parse(req.body)
   const [updated] = await db.update(events).set({ seats: sql`${events.seats} + ${seats}` })
     .where(eq(events.id, id.parse(req.params.id))).returning()
   if (!updated) return res.status(404).json({ error: 'Event not found' })

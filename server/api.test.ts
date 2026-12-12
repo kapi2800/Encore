@@ -5,7 +5,7 @@ import request from 'supertest'
 import { db } from './db'
 import { app } from './app'
 
-const schema = 'test_' + process.pid
+const schema = 'test_' + crypto.randomUUID().replaceAll('-', '')
 process.env.PGOPTIONS = '-c search_path=' + schema
 const api = request(app)
 const account = { name: 'Asha', email: 'asha@example.com', password: 'hello1234' }
@@ -24,15 +24,16 @@ after(async () => {
 test('registration creates a regular user and rejects duplicate emails', async () => {
   const { body } = await api.post('/api/auth/register').send({ ...account, role: 'admin' }).expect(201)
   assert.equal(body.user.role, 'user')
-  assert.equal(body.user.password, undefined)
+  assert.equal(body.user.passwordHash, undefined)
   assert.ok(body.token)
   await api.post('/api/auth/register').send({ ...account, email: 'ASHA@example.com' }).expect(409)
   await api.post('/api/auth/register').send({ ...account, email: 'bad' }).expect(400)
 })
 
 test('login checks the password and event routes require a valid token', async () => {
-  await api.post('/api/auth/login').send({ ...account, password: 'incorrect' }).expect(401)
-  const { body } = await api.post('/api/auth/login').send(account).expect(200)
+  const guest = { ...account, email: 'guest@example.org' }
+  await api.post('/api/auth/login').send({ ...guest, password: 'incorrect' }).expect(401)
+  const { body } = await api.post('/api/auth/login').send(guest).expect(200)
   assert.equal(body.user.name, account.name)
   await api.get('/api/events').expect(401)
   await api.get('/api/events').auth('invalid', { type: 'bearer' }).expect(401)
@@ -76,13 +77,17 @@ test('only admins can create, edit, add seats and delete', async () => {
 })
 
 test('duplicate codes are rejected on creation and update', async () => {
-  await createEvent('MUSIC')
+  const original = await createEvent('MUSIC')
   const path = await createEvent('OTHER', { name: 'Talk' })
   await api.post('/api/events').set('Authorization', admin).send(event).expect(409)
   await api.put(path).set('Authorization', admin).send({ code: 'music' }).expect(409)
+  await api.delete(path).set('Authorization', admin).expect(204)
+  await api.delete(original).set('Authorization', admin).expect(204)
 })
 
 test('list skips past events and search combines name, venue, category, dates and price', async () => {
+  await createEvent('MUSIC')
+  await createEvent('TALK', { name: 'Talk' })
   await createEvent('PAST', { startsAt: '2000-01-01T00:00:00Z' })
   const list = await api.get('/api/events').set('Authorization', user).expect(200)
   assert.equal(list.body.length, 2)

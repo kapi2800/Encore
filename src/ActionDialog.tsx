@@ -91,7 +91,7 @@ export function ActionDialog({ action, close, done }: Props) {
         </div>
         <div className="flex justify-between text-lg border-t border-gray-200 pt-4 font-bold">Total <span>{money(tickets * event.price)}</span></div>
       </>}
-      {type === 'Cancel booking' && <p>Cancel this booking for {action.booking.tickets} ticket(s) and release the seats?</p>}
+      {type === 'Cancel booking' && <p>Cancel this booking and release {action.booking.tickets === 1 ? 'your seat' : 'all ' + action.booking.tickets + ' seats'}?</p>}
       {type === 'Delete event' && <p>Permanently delete this event?</p>}
       {error && <p role="alert">{error}</p>}
       <button disabled={busy} className={type === 'Delete event' || type === 'Cancel booking' ? 'primary danger' : 'primary'}>

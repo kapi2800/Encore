@@ -4,6 +4,13 @@ import { api, date, money, photo, started, time, type EventItem } from './api'
 import type { Action } from './ActionDialog'
 
 const emptyFilters = { venue: '', from: '', to: '', minPrice: '', maxPrice: '' }
+const fields = [
+  ['venue', 'Venue', 'text'],
+  ['from', 'From', 'date'],
+  ['to', 'To', 'date'],
+  ['minPrice', 'Min price (₹)', 'number'],
+  ['maxPrice', 'Max price (₹)', 'number'],
+] as const
 type Props = { events: EventItem[], open: (action: Action) => void }
 
 export function Discover({ events, open }: Props) {
@@ -17,7 +24,7 @@ export function Discover({ events, open }: Props) {
   const [searching, setSearching] = useState(false)
   const categories = [...new Set(events.map(event => event.category))]
   const featured = events.filter(event => event.seats && !started(event)).slice(0, 3)
-  const hero = featured[slide % featured.length]
+  const hero = featured[slide] ?? featured[0]
   const filterCount = Object.values(filters).filter(Boolean).length
   const filtered = Boolean(name.trim() || category || filterCount)
   const visible = filtered ? results : events.filter(event => event.id !== hero?.id)
@@ -60,7 +67,7 @@ export function Discover({ events, open }: Props) {
           <span className="inline-flex gap-2 items-center"><MapPin size={17} />{hero.venue}</span>
         </div>
         <div className="flex gap-4 items-center mt-7">
-          <button className="primary" onClick={() => book(hero)}>Book tickets <ArrowUpRight size={19} /></button>
+          <button className="primary" disabled={started(hero)} onClick={() => book(hero)}>Book tickets <ArrowUpRight size={19} /></button>
           <strong>{money(hero.price)} <span className="font-normal text-white/80">/ ticket</span></strong>
         </div>
       </div>
@@ -83,9 +90,9 @@ export function Discover({ events, open }: Props) {
       </div>
     </div>
     {expanded && <section className="filters">
-      {(['venue', 'from', 'to', 'minPrice', 'maxPrice'] as const).map((key, i) =>
-        <label key={key}>{['Venue', 'From', 'To', 'Min price (₹)', 'Max price (₹)'][i]}
-          <input type={['text', 'date', 'date', 'number', 'number'][i]} value={filters[key]} min={i > 2 ? 0 : undefined}
+      {fields.map(([key, label, type]) =>
+        <label key={key}>{label}
+          <input type={type} value={filters[key]} min={type === 'number' ? 0 : undefined}
             onChange={e => setFilters({ ...filters, [key]: e.target.value })} />
         </label>)}
     </section>}

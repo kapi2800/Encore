@@ -22,12 +22,13 @@ function App() {
   useEffect(() => {
     if (!session) return
     let active = true
-    setLoading(true)
     setError('')
     const mine = page === 'My bookings'
     api(mine ? '/bookings/me' : '/events')
       .then(data => {
-        if (active) mine ? setBookings(data) : setEvents(data)
+        if (!active) return
+        if (mine) setBookings(data)
+        else setEvents(data)
       })
       .catch(err => { if (active) setError(err.message) })
       .finally(() => { if (active) setLoading(false) })
@@ -40,6 +41,20 @@ function App() {
     return () => clearTimeout(timeout)
   }, [notice])
 
+  useEffect(() => {
+    const upcoming = page === 'My bookings' ? bookings.map(booking => booking.event) : events
+    const next = Math.min(...upcoming.map(event => Date.parse(event.startsAt)).filter(start => start > Date.now()))
+    if (!Number.isFinite(next)) return
+    const timer = setTimeout(() => refresh(value => value + 1), Math.min(next - Date.now() + 100, 2147483647))
+    return () => clearTimeout(timer)
+  }, [bookings, events, page])
+
+  function navigate(next: string) {
+    if (page === next) return
+    setLoading(true)
+    setPage(next)
+  }
+
   if (!session) return <Auth onLogin={setSession} />
   const { user } = session
   const links = [
@@ -51,10 +66,10 @@ function App() {
   return <>
     <header>
       <div className="wrap bar">
-        <button onClick={() => setPage('Discover')}><Brand /></button>
+        <button onClick={() => navigate('Discover')}><Brand /></button>
         <nav>
           {links.map(({ title, icon: Icon }) =>
-            <button key={title} aria-current={page === title ? 'page' : undefined} onClick={() => setPage(title)}>
+            <button key={title} aria-current={page === title ? 'page' : undefined} onClick={() => navigate(title)}>
               <Icon size={18} />{title}
             </button>)}
         </nav>
@@ -77,7 +92,7 @@ function App() {
             {page === 'Manage events' && <button className="primary" onClick={() => setAction({ type: 'Create event' })}><Plus size={18} />Add event</button>}
           </div>
           {page === 'My bookings' ? <>
-            {!bookings.length && <p className="empty">You have no bookings yet. <button className="link" onClick={() => setPage('Discover')}>Discover events</button></p>}
+            {!bookings.length && <p className="empty">You have no bookings yet. <button className="link" onClick={() => navigate('Discover')}>Discover events</button></p>}
             {bookings.map(booking => <div className="row" key={booking.id}>
               <EventInfo event={booking.event} />
               <div>

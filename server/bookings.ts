@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { desc, eq, getTableColumns, sql } from 'drizzle-orm'
+import { z } from 'zod'
 import { db } from './db'
 import { count, id } from './events'
 import { bookings, events } from './schema'
@@ -8,7 +9,7 @@ export const bookingRoutes = Router()
 
 bookingRoutes.post('/events/:id/book', async (req, res) => {
   const eventId = id.parse(req.params.id)
-  const tickets = count.parse(req.body?.tickets)
+  const { tickets } = z.object({ tickets: count }).parse(req.body)
   const result = await db.transaction(async tx => {
     const [event] = await tx.select().from(events).where(eq(events.id, eventId)).for('update')
     if (!event) return { status: 404, error: 'Event not found' }
