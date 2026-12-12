@@ -1,0 +1,95 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'DM Sans Variable', sans-serif;
+  --color-accent: #6544ed;
+}
+
+@layer base {
+  body { @apply bg-[#f8f8fc] text-[#1b192c] antialiased; font-size: 15px; }
+  button { @apply cursor-pointer transition-colors; }
+  button:disabled { @apply opacity-50 cursor-not-allowed; }
+  button:focus-visible, summary:focus-visible { @apply outline-2 outline-offset-4 outline-accent; }
+  input { @apply bg-white w-full min-w-0 rounded-xl px-3.5 h-11 border border-[#dadbe6] text-base font-normal outline-none focus:border-accent focus:ring-3 focus:ring-violet-100; }
+  label { @apply grid gap-2 text-sm font-semibold min-w-0; }
+  h1 { @apply text-[28px] font-bold tracking-tight; }
+  h1, h2, h3, p { overflow-wrap: anywhere; }
+  [role=alert] { @apply text-red-700 bg-red-50 px-4 py-3 rounded-lg; }
+  dialog { @apply m-auto rounded-2xl p-6 sm:p-8 w-[min(92vw,460px)] text-inherit; }
+  dialog::backdrop { @apply bg-slate-950/55 backdrop-blur-xs; }
+  body:has(dialog[open]) { overflow: hidden; }
+}
+
+@layer components {
+  .wrap { @apply w-[91%] max-w-[1180px] mx-auto; }
+  .muted { @apply text-[#6c6b7d]; }
+  .brand { @apply flex items-center gap-2 text-[29px] font-extrabold tracking-[-0.055em]; }
+  .primary, .secondary { @apply inline-flex justify-center items-center gap-2 rounded-xl h-11 px-4 font-semibold text-sm whitespace-nowrap; }
+  .primary { @apply bg-accent text-white enabled:hover:bg-[#5132d6] px-5; }
+  .secondary { @apply bg-white border border-[#dddde8] enabled:hover:bg-violet-50; }
+  .danger { @apply bg-red-600 enabled:hover:bg-red-700; }
+  .link { @apply text-accent font-bold hover:underline; }
+  .auth { @apply bg-white min-h-dvh grid md:grid-cols-2; }
+  .auth input, .auth .primary, .auth .secondary { @apply h-12; }
+  .auth input[type=password], .auth input[name=password] { @apply pr-11; }
+  .poster {
+    @apply text-white flex flex-col justify-between p-[4vw] min-h-40;
+    background: linear-gradient(180deg, #150e38a6, #30006812 42%, #10082ce6), url(/events/festival.jpg) 40% center / cover;
+  }
+  .poster .brand { @apply text-4xl; }
+  .poster-copy { @apply hidden md:block pb-[4vh]; }
+  .poster h1 { @apply text-[5.1vw] tracking-[-.055em] leading-[1.02] font-bold; }
+  .poster h1 span { color: #c49cff; }
+  .divider { @apply flex items-center gap-4 text-sm text-gray-500 my-6; }
+  .divider::before, .divider::after { content: ''; @apply flex-1 border-t border-gray-200; }
+  header { @apply border-b border-[#e6e5ef] bg-white; }
+  .bar { @apply flex items-center justify-between gap-x-8 flex-wrap; }
+  .bar .brand svg { @apply text-accent; }
+  .avatar { @apply rounded-full size-9 bg-violet-100 text-accent font-bold grid place-items-center; }
+  summary::-webkit-details-marker { display: none; }
+  nav { @apply flex gap-7 self-stretch; }
+  nav button { @apply flex items-center gap-2 text-[#626074] font-semibold h-[76px] border-b-[3px] border-transparent hover:text-accent pt-[3px]; }
+  nav button[aria-current] { @apply border-accent text-accent; }
+  .hero {
+    @apply relative overflow-hidden isolate rounded-[22px] bg-cover bg-center text-white px-[4%] py-11 mb-9;
+  }
+  .hero::before {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(90deg,#110a2bf2 0%,#1c1044c2 34%,#23053318 79%), linear-gradient(0deg,#0e012462,transparent);
+  }
+  .hero h1 { @apply text-[clamp(32px,4.1vw,56px)] leading-tight tracking-[-.045em] mt-4 mb-3 max-w-[85%]; }
+  .hero .primary { @apply h-12 text-[15px]; }
+  .featured { @apply inline-flex gap-2 items-center rounded-full bg-white/15 border border-white/20 backdrop-blur-sm px-3 py-1.5 font-semibold uppercase tracking-widest text-[11px]; }
+  .slides { @apply absolute bottom-7 right-8 flex gap-2; }
+  .slides button { @apply border border-white/45 bg-black/25 rounded-full size-10 grid place-items-center hover:bg-white/30; }
+  .filters { @apply grid grid-cols-2 md:grid-cols-5 gap-3 bg-white border border-gray-200 p-4 mb-5 rounded-xl; }
+  .chip { @apply rounded-full border border-[#e1e0e9] px-4 py-2 bg-white text-[#535164] text-sm font-medium hover:border-accent; }
+  .chip[aria-pressed=true] { @apply bg-accent border-accent text-white; }
+  .card, .row { @apply bg-white rounded-2xl overflow-hidden border border-[#e7e7ef] shadow-[0_3px_12px_#12112605] flex; }
+  .card { @apply flex-col; }
+  .row { @apply items-center gap-5 flex-wrap p-4 mb-4; }
+  .meta { @apply flex items-center gap-2 text-sm text-[#66667a] mt-2; }
+  .meta svg { @apply size-4 shrink-0; }
+  .badge { @apply absolute top-4 left-4 rounded-lg px-3 py-1 bg-white/95 text-xs font-bold; }
+  .empty { @apply py-16 text-center text-gray-500; }
+  .status { @apply bg-gray-100 text-gray-600 text-sm font-semibold rounded-full px-3 py-1 capitalize; }
+  .confirmed { @apply text-emerald-800 bg-emerald-50; }
+  .toast { @apply fixed bottom-8 left-1/2 -translate-x-1/2 flex gap-2 items-center bg-[#1a1531] px-5 py-3 rounded-xl text-white shadow-lg whitespace-nowrap; }
+
+  @media (max-width: 767px) {
+    .bar { @apply pt-3; }
+    nav { @apply w-full order-last gap-0 justify-around; }
+    nav button { @apply text-sm h-12; }
+    nav button svg { @apply hidden; }
+    .hero { @apply px-5 pt-6 pb-18 mb-6; }
+    .hero h1 { @apply max-w-full; }
+    .slides { @apply bottom-4 right-5; }
+    .slides button { @apply size-8; }
+    .hero .primary { @apply px-3; }
+    .auth { grid-template-rows: 20dvh 1fr; }
+    .poster { @apply min-h-0 justify-center px-7; }
+    .chip { @apply text-xs px-3; }
+    .row { @apply gap-3; }
+    h1 { @apply text-2xl; }
+  }
+}
