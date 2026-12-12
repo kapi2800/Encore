@@ -96,3 +96,57 @@ test('list skips past events and search combines name, venue, category, dates an
     assert.deepEqual((await search(filter)).body, [])
   }
 })
+
+function book(path: string, tickets: unknown) {
+  return api.post(path + '/book').set('Authorization', user).send({ tickets })
+}
+
+async function seats(code: string) {
+  const { body } = await api.get('/api/events').set('Authorization', user).expect(200)
+  return body.find((item: { code: string }) => item.code === code).seats
+}
+
+test('invalid requests leave the seat count unchanged and past events reject bookings', async () => {
+  const path = await createEvent('LIMITS')
+  for (const tickets of [0, -1, 1.5, '2', null]) await book(path, tickets).expect(400)
+  await book(path, 6).expect(409)
+  assert.equal(await seats('LIMITS'), 5)
+  await api.put(path).set('Authorization', admin).send({ startsAt: '2020-01-01T00:00:00Z' })
+  await book(path, 1).expect(409)
+})
+
+test('bookings keep the original total and only their owner can cancel once', async () => {
+  const path = await createEvent('FEST')
+  const { body } = await book(path, 3).expect(201)
+  assert.equal(body.total, 599.85)
+  assert.equal(body.status, 'confirmed')
+  assert.equal(await seats('FEST'), 2)
+  await api.put(path).set('Authorization', admin).send({ price: 400 }).expect(200)
+  await api.delete(path).set('Authorization', admin).expect(409)
+  const mine = await api.get('/api/bookings/me').set('Authorization', user).expect(200)
+  assert.equal(mine.body[0].total, 599.85)
+  assert.equal(mine.body[0].event.code, 'FEST')
+  const others = await api.get('/api/bookings/me').set('Authorization', admin).expect(200)
+  assert.deepEqual(others.body, [])
+  const cancel = '/api/bookings/' + body.id + '/cancel'
+  await api.post(cancel).set('Authorization', admin).expect(403)
+  const results = await Promise.all([1, 2].map(() => api.post(cancel).set('Authorization', user)))
+  assert.deepEqual(results.map(r => r.status).sort(), [200, 409])
+  assert.equal(await seats('FEST'), 5)
+  const history = await api.get('/api/bookings/me').set('Authorization', user)
+  assert.equal(history.body[0].status, 'cancelled')
+})
+
+test('two simultaneous requests cannot reserve the same seat', async () => {
+  const path = await createEvent('LAST', { seats: 1 })
+  const results = await Promise.all([book(path, 1), book(path, 1)])
+  assert.deepEqual(results.map(r => r.status).sort(), [201, 409])
+  assert.equal(await seats('LAST'), 0)
+})
+
+test('a booking cannot be cancelled after the event starts', async () => {
+  const path = await createEvent('STARTED')
+  const { body } = await book(path, 1).expect(201)
+  await api.put(path).set('Authorization', admin).send({ startsAt: '2020-01-01T00:00:00Z' }).expect(200)
+  await api.post('/api/bookings/' + body.id + '/cancel').set('Authorization', user).expect(409)
+})
