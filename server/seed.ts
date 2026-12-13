@@ -15,12 +15,14 @@ const lineup = [
   ['SUN', 'Golden Hour Live', 'Music', 'Phoenix Marketcity, Pune', 'concert', 1150, 39],
 ] as const
 
-const passwordHash = await bcrypt.hash('encore123', 10)
 await db.transaction(async tx => {
-  await tx.insert(users).values([
-    { name: 'Aarav Mehta', email: 'user@example.com', passwordHash },
-    { name: 'Riya Shah', email: 'admin@example.com', passwordHash, role: 'admin' },
-  ]).onConflictDoNothing()
+  if (process.env.NODE_ENV !== 'production') {
+    const passwordHash = await bcrypt.hash('encore123', 10)
+    await tx.insert(users).values([
+      { name: 'Aarav Mehta', email: 'user@example.com', passwordHash },
+      { name: 'Riya Shah', email: 'admin@example.com', passwordHash, role: 'admin' },
+    ]).onConflictDoNothing()
+  }
   const previous = await tx.select({ image: events.image, startsAt: events.startsAt })
     .from(events).where(isNotNull(events.image))
   const rows = lineup.flatMap(([code, name, category, venue, image, price, seats], index) => {

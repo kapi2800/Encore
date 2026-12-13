@@ -1,4 +1,5 @@
 import { app } from './app'
 
 const port = Number(process.env.PORT || 3000)
-app.listen(port, '127.0.0.1', () => console.log(`Listening at http://127.0.0.1:${port}`))
+const host = process.env.HOST || '127.0.0.1'
+app.listen(port, host, () => console.log(`Listening at http://${host}:${port}`))

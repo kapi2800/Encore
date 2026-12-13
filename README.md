@@ -36,6 +36,15 @@ The development sign-in screen also has demo buttons. New registrations always c
 
 For a single local server, stop the development process, run `npm run build`, then `npm start` and open [port 3000](http://127.0.0.1:3000). Stop the database with `docker compose down`. The named volume keeps the data.
 
+## Deploy
+
+Use one Node.js 22 web service and a fresh PostgreSQL database. Set `NODE_ENV=production`, `HOST=0.0.0.0`, the provider's `DATABASE_URL` and a new random `JWT_SECRET`. The server reads `PORT` from the host.
+
+- Build with `npm ci --include=dev && npm run build`.
+- Run `npm run db:migrate` with dev dependencies installed before starting the service.
+- Start with `npm start`. Check that `/` loads over HTTPS.
+- Optionally run `npm run db:seed` once in production for sample events. It skips demo accounts. Register your own account, set its role to `admin` in the users table, then sign in again.
+
 ## Booking rules
 
 - Event codes are trimmed, converted to uppercase and unique in PostgreSQL.
