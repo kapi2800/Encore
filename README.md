@@ -68,6 +68,8 @@ Demo photography comes from Unsplash. [Festival](https://images.unsplash.com/pho
 
 ## My AI Usage
 
-I chose PostgreSQL with Drizzle and asked OpenAI Codex to keep the code simple. Codex wrote the application, migrations, tests and documentation. It used Intent and Impeccable for the interface and Doc Co-authoring for this README.
+I used OpenAI Codex throughout this assessment. I chose PostgreSQL with Drizzle and asked Codex to keep the code simple. Codex helped build the application, database migrations, tests and documentation.
 
-Using Codex let me ask for a second review after the first nine tests passed. That review caught a case the original tests missed. An admin could change a price while someone was confirming a booking. Codex added a failing test, fixed the price check and verified in Chromium that the attendee sees the new price before booking again.
+I also used Intent and Impeccable during the UI review, and Doc Co-authoring for the README. After the initial tests passed, a further review identified a case where an admin could change an event price while a user was confirming a booking. Codex added a test and updated the booking flow to ask the user to review the new price.
+
+The prompts/README.md file contains questions during my project.
