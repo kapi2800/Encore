@@ -9,11 +9,14 @@ export const bookingRoutes = Router()
 
 bookingRoutes.post('/events/:id/book', async (req, res) => {
   const eventId = id.parse(req.params.id)
-  const { tickets } = z.object({ tickets: count }).parse(req.body)
+  const { tickets, expectedPrice } = z.object({ tickets: count, expectedPrice: z.number().optional() }).parse(req.body)
   const result = await db.transaction(async tx => {
     const [event] = await tx.select().from(events).where(eq(events.id, eventId)).for('update')
     if (!event) return { status: 404, error: 'Event not found' }
     if (event.startsAt.getTime() <= Date.now()) return { status: 409, error: 'Event has started' }
+    if (expectedPrice !== undefined && expectedPrice !== event.price) {
+      return { status: 409, error: 'Price changed. Review the new total before booking.' }
+    }
     if (tickets > event.seats) return { status: 409, error: 'Not enough seats available' }
 
     await tx.update(events).set({ seats: event.seats - tickets }).where(eq(events.id, eventId))

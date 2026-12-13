@@ -1,20 +1,21 @@
 import { Router } from 'express'
-import { and, eq, gt, gte, ilike, lte, sql } from 'drizzle-orm'
+import { and, eq, gt, gte, ilike, lte, sql, sum } from 'drizzle-orm'
 import { z } from 'zod'
 import { requireAdmin } from './auth'
 import { db } from './db'
-import { events } from './schema'
+import { bookings, events } from './schema'
+import { maxSeats, maxPrice as priceLimit } from '../limits'
 
 const text = z.string().trim().min(1).max(120)
 export const id = z.coerce.number().int().positive().max(2147483647)
-export const count = z.number({ error: 'Enter a whole number' }).int('Enter a whole number').positive('Enter at least 1').max(1000000)
+export const count = z.number({ error: 'Enter a whole number' }).int('Enter a whole number').positive('Enter at least 1').max(maxSeats)
 const event = z.object({
   code: text.toUpperCase(),
   name: text,
   category: text,
   venue: text,
   startsAt: z.iso.datetime({ offset: true }).transform(value => new Date(value)),
-  price: z.number().nonnegative().max(99999999).multipleOf(0.01),
+  price: z.number().nonnegative().max(priceLimit).multipleOf(0.01),
 })
 const filters = z.object({
   name: text,
@@ -25,6 +26,8 @@ const filters = z.object({
   minPrice: z.coerce.number().nonnegative(),
   maxPrice: z.coerce.number().nonnegative(),
 }).partial()
+  .refine(f => !f.from || !f.to || f.from <= f.to, 'End date must be on or after the start date')
+  .refine(f => (f.minPrice ?? 0) <= (f.maxPrice ?? Infinity), 'Maximum price must be at least the minimum price')
 
 export const eventRoutes = Router()
 
@@ -44,7 +47,7 @@ eventRoutes.get(['/', '/search'], async (req, res) => {
 })
 
 eventRoutes.post('/', requireAdmin, async (req, res) => {
-  const data = event.extend({ seats: z.number().int().min(0).max(1000000) }).parse(req.body)
+  const data = event.extend({ seats: z.number().int().min(0).max(maxSeats) }).parse(req.body)
   const [created] = await db.insert(events).values(data).returning()
   res.status(201).json(created)
 })
@@ -58,8 +61,18 @@ eventRoutes.put('/:id', requireAdmin, async (req, res) => {
 
 eventRoutes.post('/:id/add-seats', requireAdmin, async (req, res) => {
   const { seats } = z.object({ seats: count }).parse(req.body)
-  const [updated] = await db.update(events).set({ seats: sql`${events.seats} + ${seats}` })
-    .where(eq(events.id, id.parse(req.params.id))).returning()
+  const eventId = id.parse(req.params.id)
+  const updated = await db.transaction(async tx => {
+    const [current] = await tx.select().from(events).where(eq(events.id, eventId)).for('update')
+    if (!current) return
+    const [reserved] = await tx.select({ total: sum(bookings.tickets) }).from(bookings)
+      .where(and(eq(bookings.eventId, eventId), eq(bookings.status, 'confirmed')))
+    if (current.seats + seats + Number(reserved.total) > maxSeats) return null
+    const [row] = await tx.update(events).set({ seats: current.seats + seats })
+      .where(eq(events.id, eventId)).returning()
+    return row
+  })
+  if (updated === null) return res.status(409).json({ error: 'Capacity cannot exceed 1,000,000 seats including booked tickets' })
   if (!updated) return res.status(404).json({ error: 'Event not found' })
   res.json(updated)
 })
