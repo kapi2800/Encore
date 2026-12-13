@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Minus, Plus, X } from 'lucide-react'
+import { maxPrice, maxSeats } from '../limits'
 import { api, date, money, time, type Booking, type EventItem } from './api'
 
 export type Action =
@@ -32,7 +33,7 @@ export function ActionDialog({ action, close, done }: Props) {
     try {
       switch (type) {
         case 'Book tickets':
-          await api(path + '/book', 'POST', { tickets })
+          await api(path + '/book', 'POST', { tickets, expectedPrice: event.price })
           return done('Booking confirmed')
         case 'Cancel booking':
           await api('/bookings/' + action.booking.id + '/cancel', 'POST')
@@ -51,6 +52,9 @@ export function ActionDialog({ action, close, done }: Props) {
           done(event ? 'Event updated' : 'Event created')
       }
     } catch (err) {
+      if (type === 'Book tickets' && err instanceof Error && 'status' in err && (err.status === 409 || err.status === 404)) {
+        return done(err.message)
+      }
       setError((err as Error).message)
       setBusy(false)
     }
@@ -76,27 +80,41 @@ export function ActionDialog({ action, close, done }: Props) {
         <label>Venue<input name="venue" required defaultValue={event?.venue} /></label>
         <label>Date and time<input name="startsAt" type="datetime-local" required min={localDate(new Date().toISOString())}
           defaultValue={event && localDate(event.startsAt)} /></label>
-        <label>Ticket price (₹)<input name="price" type="number" min="0" step="0.01" required defaultValue={event?.price} /></label>
+        <label>Ticket price (₹)<input name="price" type="number" min="0" max={maxPrice} step="0.01" required defaultValue={event?.price} /></label>
       </>}
       {(type === 'Create event' || type === 'Add seats') &&
-        <label>{event ? 'Seats to add' : 'Available seats'}<input name="seats" type="number" min={event ? 1 : 0} max="1000000" required /></label>}
+        <label>{event ? 'Seats to add' : 'Available seats'}<input name="seats" type="number" min={event ? 1 : 0} max={maxSeats} required /></label>}
       {type === 'Book tickets' && <>
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap gap-3 items-center justify-between">
           <div><strong>{money(event.price)} per ticket</strong><p className="muted">{event.seats} seats left</p></div>
-          <div className="flex items-center gap-3">
+          <fieldset disabled={busy} className="flex items-center gap-3">
+            <legend className="sr-only">Number of tickets</legend>
             <button className="secondary" type="button" aria-label="Remove ticket" disabled={tickets <= 1} onClick={() => setTickets(tickets - 1)}><Minus size={16} /></button>
             <strong>{tickets}</strong>
             <button className="secondary" type="button" aria-label="Add ticket" disabled={tickets >= event.seats} onClick={() => setTickets(tickets + 1)}><Plus size={16} /></button>
-          </div>
+          </fieldset>
         </div>
-        <div className="flex justify-between text-lg border-t border-gray-200 pt-4 font-bold">Total <span>{money(tickets * event.price)}</span></div>
+        <div aria-live="polite" className="rounded-xl bg-violet-50 p-4">
+          <div className="flex justify-between text-lg font-bold">
+            Total <span>{money(Math.round(event.price * 100) * tickets / 100)}</span>
+          </div>
+          <p className="text-sm mt-1">{tickets} {tickets === 1 ? 'ticket' : 'tickets'} × {money(event.price)}</p>
+        </div>
+        <p className="muted text-sm">You can cancel in My bookings until the event starts.</p>
       </>}
       {type === 'Cancel booking' && <p>Cancel this booking and release {action.booking.tickets === 1 ? 'your seat' : 'all ' + action.booking.tickets + ' seats'}?</p>}
       {type === 'Delete event' && <p>Permanently delete this event?</p>}
       {error && <p role="alert">{error}</p>}
-      <button disabled={busy} className={type === 'Delete event' || type === 'Cancel booking' ? 'primary danger' : 'primary'}>
-        {type === 'Book tickets' ? 'Confirm booking' : type}
-      </button>
+      {type === 'Delete event' || type === 'Cancel booking' ?
+        <div className="grid gap-3 sm:grid-cols-2">
+          <button type="button" className="secondary" disabled={busy} onClick={close}>
+            {type === 'Cancel booking' ? 'Keep booking' : 'Keep event'}
+          </button>
+          <button className="primary danger" disabled={busy}>{busy ? 'Working…' : type}</button>
+        </div> :
+        <button disabled={busy} className="primary">
+          {busy ? 'Saving…' : type === 'Book tickets' ? 'Confirm booking' : type}
+        </button>}
     </form>
   </dialog>
 }

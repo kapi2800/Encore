@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { CalendarDays, CheckCircle2, ChevronDown, Compass, LogOut, MapPin, Pencil, Plus, Settings2, Ticket, Trash2 } from 'lucide-react'
+import { CalendarDays, ChevronDown, Compass, LogOut, MapPin, Pencil, Plus, Settings2, Ticket, Trash2 } from 'lucide-react'
 import { Auth, Brand } from './Auth'
 import { Discover } from './Discover'
 import { ActionDialog, type Action } from './ActionDialog'
@@ -122,7 +122,7 @@ function App() {
       setNotice(message)
       refresh(value => value + 1)
     }} />}
-    {notice && <div className="toast" role="status"><CheckCircle2 size={20} />{notice}</div>}
+    {notice && <div className="toast" role="status">{notice}</div>}
   </>
 }
 
