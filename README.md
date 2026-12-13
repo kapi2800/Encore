@@ -25,7 +25,7 @@ npm run db:seed
 npm run dev
 ```
 
-Open [Encore](http://localhost:5173). Vite forwards API requests to port 3000. The seed command adds nine events and two local demo accounts. Running it again skips existing emails and event codes.
+Open [Encore](http://localhost:5173). Vite forwards API requests to port 3000. The seed command adds nine events and two local demo accounts. Running it again schedules fresh dates for expired demo shows while preserving earlier bookings.
 
 | Role | Email | Password |
 | --- | --- | --- |
@@ -40,7 +40,8 @@ For a single local server, stop the development process, run `npm run build`, th
 
 - Event codes are trimmed, converted to uppercase and unique in PostgreSQL.
 - Search combines name, venue, category, date and price filters. Times display in the browser's timezone. Prices are in Indian rupees.
-- A booking locks the event row while checking availability, deducting seats and recording the total. Changing the ticket price later preserves the original booking total.
+- A booking locks the event row while checking availability, deducting seats and recording the total. The app asks you to review a changed price before booking. Later price changes preserve the original booking total.
+- Each event supports up to 1,000,000 seats including reservations and a maximum ticket price of ₹99,99,999.99.
 - Cancellation locks the booking and event together. Only the owner can cancel a confirmed booking before the start time. The same transaction returns the tickets.
 - Events with booking history are protected from deletion. Use **Add seats** to increase availability independently of editing event details.
 
