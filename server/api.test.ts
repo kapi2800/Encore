@@ -144,9 +144,52 @@ test('bookings keep the original total and only their owner can cancel once', as
 
 test('two simultaneous requests cannot reserve the same seat', async () => {
   const path = await createEvent('LAST', { seats: 1 })
-  const results = await Promise.all([book(path, 1), book(path, 1)])
+  const second = await api.post('/api/auth/register').send({ ...account, email: 'second@example.org' }).expect(201)
+  const other = api.post(path + '/book').auth(second.body.token, { type: 'bearer' }).send({ tickets: 1 })
+  const results = await Promise.all([book(path, 1), other])
   assert.deepEqual(results.map(r => r.status).sort(), [201, 409])
   assert.equal(await seats('LAST'), 0)
+})
+
+test('missing events and bookings return 404', async () => {
+  await book('/api/events/99999', 1).expect(404)
+  await api.post('/api/bookings/99999/cancel').set('Authorization', user).expect(404)
+  await api.post('/api/events/99999/add-seats').set('Authorization', admin).send({ seats: 1 }).expect(404)
+})
+
+test('the last available tickets can be booked exactly once', async () => {
+  const path = await createEvent('FULL')
+  await book(path, 5).expect(201)
+  await book(path, 1).expect(409)
+  assert.equal(await seats('FULL'), 0)
+})
+
+test('invalid event details are rejected before insertion', async () => {
+  for (const invalid of [{ code: ' ' }, { seats: -1 }, { price: 0.001 }, { startsAt: 'bad' }]) {
+    await api.post('/api/events').set('Authorization', admin).send({ ...event, code: 'INVALID', ...invalid }).expect(400)
+  }
+})
+
+test('reversed date and price filters return a validation error', async () => {
+  for (const query of [{ minPrice: 5, maxPrice: 0 }, { from: '2030-02-02', to: '2030-02-01' }]) {
+    await api.get('/api/events/search').set('Authorization', user).query(query).expect(400)
+  }
+})
+
+test('a changed price needs confirmation before any seats are deducted', async () => {
+  const path = await createEvent('QUOTE', { price: 250 })
+  const reserve = (expectedPrice: number) => api.post(path + '/book').set('Authorization', user)
+    .send({ tickets: 2, expectedPrice })
+  await reserve(200).expect(409)
+  assert.equal(await seats('QUOTE'), 5)
+  assert.equal((await reserve(250).expect(201)).body.total, 500)
+})
+
+test('adding seats counts reservations that may later be cancelled', async () => {
+  const path = await createEvent('CAPACITY', { seats: 1000000 })
+  await book(path, 1).expect(201)
+  await api.post(path + '/add-seats').set('Authorization', admin).send({ seats: 1 }).expect(409)
+  assert.equal(await seats('CAPACITY'), 999999)
 })
 
 test('a booking cannot be cancelled after the event starts', async () => {
