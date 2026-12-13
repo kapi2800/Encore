@@ -1,6 +1,6 @@
 # Encore
 
-Encore lets people find upcoming events, book tickets and cancel their own reservations before an event starts. Admins can create, edit and delete events and add seats.
+Find upcoming events by name, venue, category, date or price. Choose a ticket count, check the total in rupees and confirm. You can cancel your own tickets in **My bookings** until the event starts. Admins can create, edit and delete events and add seats.
 
 The React app uses Vite and Tailwind. The Express API uses TypeScript, Drizzle and PostgreSQL. Both run from the same project.
 
@@ -8,15 +8,15 @@ The React app uses Vite and Tailwind. The Express API uses TypeScript, Drizzle a
 
 ## Run locally
 
-Use Node.js 22.17 or newer, npm and Docker Compose. Start Docker first.
+Start Docker and run these commands from the project root. The project was tested with Node.js 22.17, npm and Docker Compose.
 
 ```sh
 npm ci
 cp .env.example .env
-openssl rand -hex 32
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-Paste the generated string into `JWT_SECRET` in `.env`. The default database URL connects to the PostgreSQL container on port 5438. To use an existing PostgreSQL database, set `DATABASE_URL` and skip the Docker command.
+Replace the `JWT_SECRET` placeholder in `.env` with the printed value. The default `DATABASE_URL` connects to PostgreSQL on port 5438. For an existing database, update that URL and skip Docker.
 
 ```sh
 docker compose up -d --wait
@@ -25,7 +25,7 @@ npm run db:seed
 npm run dev
 ```
 
-Open [Encore](http://localhost:5173). Vite forwards API requests to port 3000. The seed command adds nine events and two local demo accounts. Running it again schedules fresh dates for expired demo shows while preserving earlier bookings.
+`npm run dev` starts [Encore on port 5173](http://localhost:5173) and the API on port 3000. The seed adds nine events and two local accounts.
 
 | Role | Email | Password |
 | --- | --- | --- |
@@ -39,7 +39,7 @@ For a single local server, stop the development process, run `npm run build`, th
 ## Booking rules
 
 - Event codes are trimmed, converted to uppercase and unique in PostgreSQL.
-- Search combines name, venue, category, date and price filters. Times display in the browser's timezone. Prices are in Indian rupees.
+- Event times use your browser’s time zone.
 - A booking locks the event row while checking availability, deducting seats and recording the total. The app asks you to review a changed price before booking. Later price changes preserve the original booking total.
 - Each event supports up to 1,000,000 seats including reservations and a maximum ticket price of ₹99,99,999.99.
 - Cancellation locks the booking and event together. Only the owner can cancel a confirmed booking before the start time. The same transaction returns the tickets.
@@ -47,7 +47,7 @@ For a single local server, stop the development process, run `npm run build`, th
 
 ## Tests
 
-Run `npm test` with PostgreSQL running. The API suite applies the migrations in a temporary schema, exercises the Express routes with Supertest and drops the schema when finished. The database user needs permission to create schemas.
+With PostgreSQL running, use `npm test` for the 15 API tests or `npm run coverage` for coverage. Supertest exercises the Express routes against a temporary schema. The database user needs permission to create schemas.
 
 [View the test report](TEST-REPORT.md)
 
@@ -59,6 +59,6 @@ Demo photography comes from Unsplash. [Festival](https://images.unsplash.com/pho
 
 ## My AI Usage
 
-I used OpenAI Codex to read the assessment and build the application. I chose PostgreSQL with Drizzle and asked for a minimal implementation. Codex wrote the API tests, migrations, Express routes, React screens, local setup and documentation. It ran the test suite and checked the attendee and admin flows in a headless browser.
+I chose PostgreSQL with Drizzle and asked OpenAI Codex to keep the code simple. Codex wrote the application, migrations, tests and documentation. It used Intent and Impeccable for the interface and Doc Co-authoring for this README.
 
-AI assistance sped up the setup and made it practical to check concurrency early. The most useful checks were two people requesting the last seat and a user cancelling twice at the same time. Both cases require checking the database state after the requests finish. Browser testing also exposed a search reset after booking, which Codex corrected and retested.
+Using Codex let me ask for a second review after the first nine tests passed. That review caught a case the original tests missed. An admin could change a price while someone was confirming a booking. Codex added a failing test, fixed the price check and verified in Chromium that the attendee sees the new price before booking again.
